@@ -46,7 +46,7 @@
 
 /* ---------- Base ---------- */
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:calc(var(--hdr) + 8px);-webkit-text-size-adjust:100%}
+html{scroll-padding-top:calc(var(--hdr) + 8px);scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 var(--t-md)/var(--lh-body) var(--f-ui);overflow-x:clip}
 a{color:inherit}
 button,select{font:500 var(--t-md)/1 var(--f-ui);color:inherit}
@@ -211,6 +211,13 @@ main section{padding-top:var(--s6)}
 .cl.open{grid-template-rows:1fr}
 .cl>.in{overflow:hidden;min-height:0}
 .grp.done .gh .gl b{color:var(--mut)}
+.grp.more{background:none;border:0;border-radius:0}
+.grp.more>.gh{background:var(--sf);border:1px solid var(--ln2);border-radius:var(--r2)}
+.grp.more>.gh:hover{background:var(--sf2)}
+.grp.more>.cl>.in{padding-top:var(--s2)}
+.grp.more>.cl>.in>.grp:last-child{margin-bottom:0}
+.gh .oo,.gh[aria-expanded=true] .oc{display:none}
+.gh[aria-expanded=true] .oo{display:inline}
 .gr{display:grid;gap:var(--s2);padding:var(--s3) var(--s4);border-top:1px solid var(--ln);position:relative}
 .gr.cfp::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gold-ln)}
 .gr.is-live::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--live-dot)}
@@ -327,7 +334,7 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
       </div>
       <div class="ctl">
         <button class="btn" id="cfpOnly" type="button" aria-pressed="false">Playoff only</button>
-        <button class="btn" id="allBtn" type="button">Show all dates</button>
+        <button class="btn" id="allBtn" type="button">Expand all</button>
         <label class="ctl"><span class="mut" style="font-size:14px">Highlight</span><select class="btn" id="me" aria-label="Highlight a player"><option value="">Nobody</option></select></label>
       </div>
     </div>
@@ -654,7 +661,7 @@ function spotCard(r) {
 const CHEV = `<svg class="chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
 function group(key, title, sub, counts, rows, open, cls) {
   return `<section class="grp${cls ? " " + cls : ""}" data-g="${key}">
-    <button class="gh" type="button" id="gh-${key}" aria-expanded="${open}" aria-controls="gc-${key}"><span class="gl"><b>${esc(title)}</b><span>${esc(sub)}</span></span><span class="gc">${counts}</span>${CHEV}</button>
+    <button class="gh" type="button" id="gh-${key}" aria-expanded="${open}" aria-controls="gc-${key}"><span class="gl"><b>${key === "more" ? `<span class="oc">Show more</span><span class="oo">Show less</span>` : esc(title)}</b><span>${esc(sub)}</span></span><span class="gc">${counts}</span>${CHEV}</button>
     <div class="cl${open ? " open" : ""}" id="gc-${key}" role="region" aria-labelledby="gh-${key}"${open ? "" : " inert"}><div class="in">${rows}</div></div>
   </section>`;
 }
@@ -781,8 +788,8 @@ function renderGames(games, today) {
   }
   const anyNear = groups.some(g => g.k <= tom);
   const defOpen = (g, i) => g.k <= tom || g.rows.some(r => r.state === "in") || (!anyNear && i === 0);
-  groupKeys = groups.map(g => g.k);
-  let html = groups.map((g, i) => {
+  groupKeys = groups.map(g => g.k).concat("more");
+  const dateGroup = (g, i) => {
     const open = OV.has(g.k) ? OV.get(g.k) : defOpen(g, i);
     const d = new Date(g.rows[0].kick);
     const title = g.k === today ? "Today" : g.k === tom ? "Tomorrow" : d.toLocaleDateString([], { weekday: "long" });
@@ -790,7 +797,19 @@ function renderGames(games, today) {
     const nl = g.rows.filter(r => r.state === "in").length, nc = g.rows.filter(r => isCfp(r.g)).length;
     const counts = `${nl ? `<span class="lv"><span class="dot on"></span>${nl} live</span>` : ""}${nc ? `<span class="gd">${nc} CFP</span>` : ""}<span>${g.rows.length} ${g.rows.length === 1 ? "game" : "games"}</span>`;
     return group(g.k, title, subt, counts, g.rows.map(r => gameRow(r, false)).join(""), open);
-  }).join("");
+  };
+  // dates shown up front (today, tomorrow, live) vs. everything after, tucked under "Show more"
+  const near = [], later = [];
+  groups.forEach((g, i) => (defOpen(g, i) ? near : later).push([g, i]));
+  let html = near.map(([g, i]) => dateGroup(g, i)).join("");
+  if (later.length) {
+    const ng = later.reduce((s, [g]) => s + g.rows.length, 0), nc = later.reduce((s, [g]) => s + g.rows.filter(r => isCfp(r.g)).length, 0);
+    const first = new Date(later[0][0].rows[0].kick), last = new Date(later[later.length - 1][0].rows[0].kick);
+    const md = d => d.toLocaleDateString([], { month: "short", day: "numeric" });
+    const counts = `${nc ? `<span class="gd">${nc} CFP</span>` : ""}<span>${later.length} ${later.length === 1 ? "day" : "days"} · ${ng} ${ng === 1 ? "game" : "games"}</span>`;
+    const open = OV.has("more") ? OV.get("more") : false;
+    html += group("more", "", md(first) + (later.length > 1 ? " – " + md(last) : ""), counts, later.map(([g, i]) => dateGroup(g, i)).join(""), open, "more");
+  }
   if (!groups.length) html += `<div class="empty" style="margin-bottom:8px">No upcoming ${cfpOnly ? "playoff " : ""}games.</div>`;
   if (done.length) {
     const open = OV.has("done") ? OV.get("done") : false;
@@ -840,7 +859,7 @@ function syncAllBtn() {
   const secs = [...$$("#glist .grp:not(.done)")];
   const anyClosed = secs.some(s => s.querySelector(".gh").getAttribute("aria-expanded") !== "true");
   const b = $("#allBtn");
-  b.textContent = anyClosed ? "Show all dates" : "Collapse later dates";
+  b.textContent = anyClosed ? "Expand all" : "Collapse all";
   b.hidden = secs.length < 2;
 }
 $("#glist").addEventListener("click", e => {
