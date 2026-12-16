@@ -145,6 +145,28 @@ main section{padding-top:var(--s6)}
 .pm{grid-area:pm;display:flex;gap:var(--s3);align-items:baseline;font-size:var(--t-xs);color:var(--mut)}
 .pm b{font:700 var(--d-sm)/1 var(--f-disp);font-variant-numeric:tabular-nums}
 .bnote{padding:var(--s2) var(--s4);font-size:var(--t-xs);color:var(--mut);border-top:1px solid var(--ln)}
+/* day recap: shows after a day's last final, clears at the next kickoff */
+.rc{margin-top:var(--s3);padding:var(--s4);border-top:3px solid var(--gold-ln);animation:rcin .5s var(--ease)}
+@keyframes rcin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.rck{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--s1) var(--s3);font:700 var(--t-xs)/1.3 var(--f-ui);text-transform:uppercase;letter-spacing:var(--ls-label);color:var(--mut)}
+.rck b{color:var(--gold)}
+.rc h3,.panel.rc h3{font:800 var(--d-md)/1.1 var(--f-disp);text-transform:uppercase;letter-spacing:var(--ls-disp);margin:var(--s2) 0 var(--s3);padding:0;border:0}
+.rcc{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:var(--s2);margin-bottom:var(--s4)}
+.rp{padding:var(--s2) var(--s2) var(--s2) 10px;background:var(--sf2);border-radius:var(--r2);border-top:3px solid var(--ln2);transition:background .25s,border-color .25s}
+.rp.hl{border-top-color:var(--pc);background:color-mix(in srgb,var(--pc) 10%,var(--sf2))}
+.rp.hl .rpn{color:var(--pc)}
+.rpn{display:block;font-weight:600;font-size:var(--t-sm)}
+.rp b{display:block;font:800 var(--d-sm)/1.15 var(--f-disp);font-variant-numeric:tabular-nums}
+.rp small{display:block;font-size:var(--t-xs);line-height:1.35;color:var(--mut)}
+.rcl{list-style:none;margin:0;padding:0;display:grid;gap:var(--s2) var(--s5)}
+.rcl li{display:flex;gap:var(--s2);align-items:flex-start;font-size:var(--t-sm);line-height:1.45}
+.rcl i{flex:none;width:22px;height:22px;margin-top:-1px;border-radius:50%;display:grid;place-items:center;font:700 11px/1 var(--f-ui);font-style:normal;background:var(--sf2);color:var(--mut)}
+.rcl i.u{background:var(--pos-bg);color:var(--pos)}.rcl i.d{background:var(--neg-bg);color:var(--neg)}.rcl i.s{background:var(--gold-bg);color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold-ln)}
+.rcl b{font-weight:600}
+.nm.hl{color:var(--pc)}
+.rcf{margin:var(--s4) 0 0;padding-top:var(--s3);border-top:1px solid var(--ln);font-size:var(--t-xs);color:var(--mut)}
+@media(min-width:760px){.rc{padding:var(--s4) var(--s5)}.rcl{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){.rc{animation:none}}
 @media(min-width:760px){
   .br{grid-template-columns:64px minmax(0,1.1fr) minmax(0,1.6fr) 130px 120px;grid-template-areas:"rk pn tk pp pm";column-gap:var(--s4);padding:var(--s3) var(--s5) var(--s3) var(--s3)}
   .rk{align-self:center}
@@ -432,6 +454,7 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
   </fieldset>
   <section id="standings" style="padding-top:var(--s4)">
     <div class="board panel rise" id="board" aria-label="Standings"></div>
+    <article class="rc panel" id="recap" aria-labelledby="rch" hidden></article>
   </section>
 
   <section id="live" class="rise">
@@ -644,7 +667,7 @@ function compute() {
   const tot = tally(games);
   // position change since the most recent final
   const finals = games.filter(r => r.state === "post").sort((a, b) => new Date(b.kick) - new Date(a.kick) || b.g.n - a.g.n);
-  const prev = finals.length > 1 ? tally(games, finals[0].g.n) : null;
+  const prev = finals.length > 1 ? tally(games, new Set([finals[0].g.n])) : null;
   for (const t of tot) t.move = prev ? prev[t.i].rank - t.rank : 0;
   for (const t of tot) t.liveRank = 1 + tot.filter(o => o.pts + o.live > t.pts + t.live).length;
   // payouts
@@ -654,11 +677,11 @@ function compute() {
   return { games, tot, owe, losers, lastFinal: finals[0] };
 }
 
-function tally(games, skipN) {
+function tally(games, skip) {
   const tot = PLAYERS.map((name, i) => {
     const t = { name, i, pts: 0, live: 0, w: 0, l: 0, cw: 0, cd: 0, inplay: 0, bowl: 0, cfp: 0 };
     for (const r of games) {
-      if (r.g.n === skipN) continue;
+      if (skip && skip.has(r.g.n)) continue;
       const s = r.p[i], conf = r.g.picks[i][1];
       if (s.k === "win" || s.k === "loss") {
         t.pts += s.p; t.cd += conf; if (s.k === "win") { t.w++; t.cw += conf; } else t.l++;
@@ -877,6 +900,10 @@ function render(force) {
     });
   }
 
+  /* day recap */
+  const rc = dayRecap(D, next);
+  $("#recap").innerHTML = rc; $("#recap").hidden = !rc;
+
   /* spotlight */
   const show = live.length ? live : next.slice(0, 3);
   $("#liveh").textContent = live.length ? "Live now" : "Up next";
@@ -912,6 +939,115 @@ function render(force) {
   animateChanges();
   if (focusId && document.activeElement !== document.getElementById(focusId)) { const f = document.getElementById(focusId); if (f) f.focus({ preventScroll: true }); }
   tick();
+}
+
+/* Day recap: once every game on the most recent game day is final and nothing is live,
+   sum up that day. It clears itself when the next game kicks off (a game goes live). */
+function dayRecap(D, next) {
+  const { games, tot } = D;
+  if (games.some(r => r.state === "in")) return "";
+  const posts = games.filter(r => r.state === "post");
+  if (!posts.length) return "";
+  const last = posts.reduce((a, b) => byKick(a, b) > 0 ? a : b);
+  const k = dkey(new Date(last.kick));
+  const day = games.filter(r => dkey(new Date(r.kick)) === k);
+  if (day.some(r => r.state === "pre" && !r.ppd)) return "";
+  const dg = day.filter(r => r.state === "post").sort(byKick);
+  const before = tally(games, new Set(day.map(r => r.g.n)));
+  const first = !posts.some(r => !day.includes(r));
+  const nm = P => `<b class="nm${hlc(P)}" data-pl="${esc(P)}">${esc(P)}</b>`;
+  const list = a => a.length > 1 ? a.slice(0, -1).join(", ") + " & " + a.at(-1) : a[0];
+  const pt = n => `<b class="${n > 0 ? "pos" : n < 0 ? "neg" : ""}">${esc(sgn(n))}</b>`;
+  const rec = s => s.w + "–" + s.l;
+  const order = T => [...T].sort((a, b) => b.pts - a.pts || a.i - b.i);
+  const leaders = T => T.filter(t => t.pts === Math.max(...T.map(o => o.pts)));
+  const nets = T => T.map(a => T.reduce((s, b) => s + Math.sign(a.pts - b.pts) * Math.round(Math.abs(a.pts - b.pts) * RATE * 100) / 100, 0));
+  const glabel = r => bowlLabel(r.g) || roundLabel(r.g);
+  const other = r => same(r.winner, r.A) ? r.B : r.A;
+
+  // each player's day
+  const S = tot.map(t => {
+    const s = { t, b: before[t.i], pts: 0, w: 0, l: 0, picks: [] };
+    for (const r of dg) {
+      const p = r.p[t.i]; if (p.k !== "win" && p.k !== "loss") continue;
+      s.pts += p.p; p.k === "win" ? s.w++ : s.l++;
+      s.picks.push({ r, p: p.p, name: t.name, team: r.g.picks[t.i][0], conf: r.g.picks[t.i][1] });
+    }
+    return s;
+  });
+
+  // headline: what happened at the top
+  const A = order(tot), L1 = leaders(tot), L0 = leaders(before);
+  const gap = T => { const o = order(T); return o[0].pts - o[1].pts; };
+  const newLeader = !first && L1.length === 1 && !L0.some(t => t.i === L1[0].i);
+  let head;
+  if (L1.length > 1) head = list(L1.map(t => t.name)) + " tied for 1st";
+  else if (first) head = L1[0].name + " takes the early lead";
+  else if (newLeader) head = L1[0].name + " takes over 1st";
+  else if (L0.length > 1) head = L1[0].name + " breaks the tie for 1st";
+  else { const g0 = gap(before), g1 = gap(tot); head = L1[0].name + (g1 > g0 ? " stretches the lead to " : g1 < g0 ? "'s lead shrinks to " : " holds the lead at ") + fmt(g1); }
+
+  // storylines, most important first
+  const notes = [], add = (ic, h) => notes.push(`<li><i class="${ic}" aria-hidden="true">${{ u: "▲", d: "▼", s: "★", n: "•" }[ic]}</i><span>${h}</span></li>`);
+  if (newLeader) add("u", `${nm(L1[0].name)} jumped from ${ord(before[L1[0].i].rank)} to 1st, passing ${list(L0.map(t => nm(t.name)))}.`);
+  if (!first) {
+    const moved = S.filter(s => s.b.rank !== s.t.rank && !(newLeader && (s.t.i === L1[0].i || L0.some(t => t.i === s.t.i))))
+      .sort((a, b) => Math.abs(b.b.rank - b.t.rank) - Math.abs(a.b.rank - a.t.rank));
+    const up = moved.filter(s => s.t.rank < s.b.rank).slice(0, 2), dn = moved.filter(s => s.t.rank > s.b.rank).slice(0, 2);
+    if (up.length) add("u", up.map(s => `${nm(s.t.name)} climbed from ${ord(s.b.rank)} to ${ord(s.t.rank)}`).join("; ") + ".");
+    if (dn.length) add("d", dn.map(s => `${nm(s.t.name)} slipped from ${ord(s.b.rank)} to ${ord(s.t.rank)}`).join("; ") + ".");
+  }
+  if (dg.length) {
+    const byDay = [...S].sort((a, b) => b.pts - a.pts), best = byDay[0], worst = byDay.at(-1);
+    if (best.pts > 0) add("s", `${list(byDay.filter(s => s.pts === best.pts).map(s => nm(s.t.name)))} won the day: ${pt(best.pts)} (${rec(best)}).`);
+    else add("d", `Rough day all around. ${nm(best.t.name)} lost the least: ${pt(best.pts)}.`);
+    if (worst.pts < 0 && worst.pts < best.pts) add("d", `${list(byDay.filter(s => s.pts === worst.pts).map(s => nm(s.t.name)))} had the toughest day: ${pt(worst.pts)} (${rec(worst)}).`);
+    const all = S.flatMap(s => s.picks);
+    const hit = all.filter(x => x.p > 0).sort((a, b) => b.p - a.p)[0], miss = all.filter(x => x.p < 0).sort((a, b) => a.p - b.p)[0];
+    const xm = r => r.g.mult !== 1 ? " (×" + r.g.mult + ")" : "";
+    const by = m => (/^(8|11|18|8\d)$/.test(String(m)) ? "an " : "a ") + m + "-point";
+    if (hit) add("s", `Biggest hit: ${nm(hit.name)} had ${esc(hit.team)} at ${hit.conf}${xm(hit.r)}, ${by(hit.r.margin)} win: ${pt(hit.p)}.`);
+    if (miss) add("d", `Biggest miss: ${nm(miss.name)} had ${esc(miss.team)} at ${miss.conf}${xm(miss.r)}, ${by(miss.r.margin)} loss: ${pt(miss.p)}.`);
+    if (dg.length > 1) {
+      // group by record so it reads "Marcus & Nick went 2–0"
+      const went = a => { const g = {}; for (const s of a) (g[rec(s)] = g[rec(s)] || []).push(nm(s.t.name)); return list(Object.entries(g).map(([r, n]) => `${list(n)} went ${r}`)); };
+      const perfect = S.filter(s => s.w > 1 && !s.l), shut = S.filter(s => s.l > 1 && !s.w);
+      if (perfect.length) add("s", `Perfect day: ${went(perfect)}.`);
+      if (shut.length) add("d", `Shut out: ${went(shut)}.`);
+    }
+    for (const r of dg) {
+      const inG = r.p.map((p, i) => ({ p, i })).filter(x => x.p.k === "win" || x.p.k === "loss");
+      const W = inG.filter(x => x.p.k === "win"), Lo = inG.filter(x => x.p.k === "loss");
+      if (inG.length < 3) continue;
+      if (W.length === 1) add("s", `Lone wolf: only ${nm(PLAYERS[W[0].i])} had ${esc(r.winner)} in the ${esc(glabel(r))}: ${pt(W[0].p.p)}.`);
+      else if (!W.length) add("d", `Everyone got burned in the ${esc(glabel(r))}: ${esc(r.winner)} beat ${esc(other(r))} by ${r.margin}.`);
+      else if (Lo.length === 1) add("n", `${nm(PLAYERS[Lo[0].i])} went against the group on ${esc(other(r))} in the ${esc(glabel(r))}: ${pt(Lo[0].p.p)}.`);
+    }
+  }
+  for (const r of day.filter(r => r.state === "void")) add("n", `The ${esc(glabel(r))} was voided. It scores 0 for everyone.`);
+  const n0 = nets(before), n1 = nets(tot);
+  const swing = S.map(s => ({ s, d: n1[s.t.i] - n0[s.t.i] })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d))[0];
+  if (swing && Math.abs(swing.d) >= 0.01) add(swing.d > 0 ? "u" : "d", `Biggest money swing: ${nm(swing.s.t.name)} ${esc(money(swing.d))} today, now ${esc(money(n1[swing.s.t.i]))} overall.`);
+  let ci = -1, cg = Infinity;
+  for (let j = 2; j < A.length; j++) { const g = A[j - 1].pts - A[j].pts; if (g < cg) { cg = g; ci = j; } }
+  if (ci > 0) add("n", cg === 0 ? `${nm(A[ci - 1].name)} and ${nm(A[ci].name)} are tied for ${ord(A[ci].rank)}.`
+    : `Tightest race: ${nm(A[ci].name)} is ${esc(fmt(cg))} behind ${nm(A[ci - 1].name)} for ${ord(A[ci - 1].rank)}.`);
+
+  // per-player strip in standings order
+  const chips = A.map(t => {
+    const s = S[t.i], d = s.b.rank - t.rank;
+    const mv = first ? ord(t.rank) : !d ? "Still " + ord(t.rank) : `<span class="${d > 0 ? "pos" : "neg"}">${d > 0 ? "▲" : "▼"}&#8239;${ord(s.b.rank)}&#8239;→&#8239;${ord(t.rank)}</span>`;
+    return `<div class="rp${hlc(t.name)}" data-pl="${esc(t.name)}"><span class="rpn">${esc(t.name)}</span><b class="${s.pts > 0 ? "pos" : s.pts < 0 ? "neg" : ""}">${esc(sgn(s.pts))}</b><small>${s.w + s.l ? rec(s) + " today" : "No picks today"}</small><small>${mv}</small></div>`;
+  }).join("");
+
+  const nx = next.find(r => !r.ppd) || next[0];
+  const foot = nx ? `This recap clears when ${esc(tbd(nx, "a"))} vs ${esc(tbd(nx, "b"))} kicks off, ${esc(when(nx.kick))}.` : "That's the season. Final standings are above.";
+  const dd = new Date(last.kick).toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+  return `<div class="rck"><span><b>Day recap</b> · ${esc(dd)}</span><span>${dg.length} ${dg.length === 1 ? "game" : "games"} final</span></div>
+    <h3 id="rch">${esc(head)}</h3>
+    <div class="rcc" aria-label="Points and place change for the day">${chips}</div>
+    <ul class="rcl">${notes.slice(0, 6).join("")}</ul>
+    <p class="rcf">${foot}</p>`;
 }
 
 function renderGames(games, today) {
@@ -1027,7 +1163,7 @@ $("#hl").addEventListener("change", e => {
   const cb = e.target; if (!cb.matches("input[type=checkbox]")) return;
   cb.checked ? ME.add(cb.value) : ME.delete(cb.value);
   store.set("bc-hl", JSON.stringify([...ME]));
-  $$(".pk[data-pl], .br[data-pl], .pr[data-pl]").forEach(el => el.classList.toggle("hl", ME.has(el.dataset.pl)));
+  $$(".pk[data-pl], .br[data-pl], .pr[data-pl], .rp[data-pl], .nm[data-pl]").forEach(el => el.classList.toggle("hl", ME.has(el.dataset.pl)));
   whoNote();
 });
 function whoNote() {
@@ -1121,7 +1257,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
    from memory instead of reloading it, so it can keep running old code for days.
    Check the live page's build stamp on open / return / refresh and reload when it
    has changed (or offer a button if the person is mid-read). */
-const BUILD = "20261216023557";
+const BUILD = "20261216053640";
 {
   const u = new URL(location.href);
   if (u.searchParams.has("v")) { u.searchParams.delete("v"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
