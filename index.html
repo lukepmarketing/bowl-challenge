@@ -39,7 +39,9 @@
   --pos-bg:light-dark(#e3f3e9,#12301f); --neg-bg:light-dark(#fbe6e8,#3a161b);
   --pos-fl:light-dark(rgb(14 122 54/.28),rgb(85 214 138/.3)); --neg-fl:light-dark(rgb(194 24 43/.24),rgb(255 125 136/.3));
   --gold:light-dark(#8a6410,#e2b54a); --gold-ln:light-dark(#c9a142,#a8862f); --gold-bg:light-dark(#faf4e4,#211d12);
-  --me:light-dark(#fff3cc,#3a3214);
+  /* player highlight colours (kept clear of the green/red used for points) */
+  --pc0:light-dark(#1d4ed8,#6ea0ff); --pc1:light-dark(#7c3aed,#b08cff); --pc2:light-dark(#0e7490,#2fd0e6);
+  --pc3:light-dark(#c026d3,#ee7af9); --pc4:light-dark(#b45309,#f6a33a);
   --ease:cubic-bezier(.2,.8,.2,1);
 }
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -116,7 +118,10 @@ main section{padding-top:var(--s6)}
 .br{display:grid;grid-template-columns:48px minmax(0,1fr) auto;grid-template-areas:"rk pn pp" "rk tk tk" "rk pm pm";column-gap:var(--s3);row-gap:var(--s1);align-items:center;padding:var(--s3) var(--s4) var(--s3) var(--s2);border-top:1px solid var(--ln);position:relative;background:var(--sf);transition:background .25s}
 .br:first-child{border-top:0;border-radius:var(--r2) var(--r2) 0 0}
 .br.lead::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand)}
-.br.me{background:var(--me)}
+.br.hl{background:color-mix(in srgb,var(--pc) 9%,var(--sf));box-shadow:inset 4px 0 0 var(--pc)}
+.br.hl .pn b{color:var(--pc)}
+.br.hl.lead::before{background:var(--pc)}
+.pr.hl>span:first-child{color:var(--pc);font-weight:600}
 .rk{grid-area:rk;text-align:center;align-self:start;padding-top:2px}
 .rk b{display:block;font:800 var(--d-xl)/1 var(--f-disp);font-variant-numeric:tabular-nums}
 .br:not(.lead) .rk b{color:var(--mut)}
@@ -167,7 +172,24 @@ main section{padding-top:var(--s6)}
 .k-out,.k-void{opacity:.6}
 .k-out .tm b{text-decoration:line-through}
 .nil{font:700 var(--t-sm)/1.4 var(--f-disp);text-transform:uppercase;color:var(--mut)}
-.pk.me{box-shadow:inset 0 0 0 2px var(--ink)}
+.pks .pk.hl{box-shadow:inset 0 0 0 2px var(--pc)}
+.pk.hl .who{color:var(--pc);font-weight:600}
+/* highlight picker */
+.hlrow{border:0;margin:0 0 var(--s3);padding:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--s3)}
+.hlrow legend{float:left;font-size:var(--t-sm);color:var(--mut);padding:0}
+.hlc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s1);max-width:620px}
+.hc{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 var(--s2);border:1px solid var(--ln2);border-top:3px solid var(--pc);border-radius:var(--r2);background:var(--sf);font-weight:500;font-size:var(--t-sm);cursor:pointer;user-select:none;transition:background .2s,border-color .2s,color .2s,transform .1s}
+.hc:hover{border-color:var(--pc)}
+.hc:active{transform:scale(.97)}
+.hc input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.hc .bx2{width:14px;height:14px;flex:none;border:2px solid var(--pc);border-radius:3px;display:grid;place-items:center;transition:background .2s}
+.hc .bx2 svg{opacity:0;transition:opacity .15s}
+.hc:has(input:checked){background:color-mix(in srgb,var(--pc) 13%,var(--sf));border-color:var(--pc);color:var(--pc);font-weight:600}
+.hc:has(input:checked) .bx2{background:var(--pc)}
+.hc:has(input:checked) .bx2 svg{opacity:1}
+.hc:has(input:focus-visible){outline:3px solid var(--live-dot);outline-offset:2px}
+.hc span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:560px){.hlrow{grid-template-columns:minmax(0,1fr)}.hlrow legend{float:none;margin-bottom:var(--s1)}.hc .bx2{display:none}.hlc{display:flex;flex-wrap:wrap}.hc{flex:1 1 auto;padding:0 var(--s2)}}
 .key{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center;font-size:var(--t-xs);color:var(--mut)}
 .key span{display:inline-flex;align-items:center;gap:6px}
 .key .pt{font-size:var(--t-md)}
@@ -345,9 +367,9 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
       <div class="ctl">
         <button class="btn" id="cfpOnly" type="button" aria-pressed="false">Playoff only</button>
         <button class="btn" id="allBtn" type="button">Expand all</button>
-        <label class="ctl"><span class="mut" style="font-size:14px">Highlight</span><select class="btn" id="me" aria-label="Highlight a player"><option value="">Nobody</option></select></label>
       </div>
     </div>
+    <fieldset class="hlrow"><legend>Highlight</legend><div class="hlc" id="hl"></div></fieldset>
     <div id="glist"></div>
   </section>
 </main>
@@ -461,7 +483,8 @@ const store = { get(k){ try { return localStorage.getItem(k); } catch(e){ return
 const RM = matchMedia("(prefers-reduced-motion: reduce)");
 
 let EV = {}, INFO = {}, fetchedAt = 0, err = "", timer = 0, lastSig = "", lastDay = "", PREV = null;
-let me = store.get("bc-me") || "";
+const ME = new Set((() => { try { const a = JSON.parse(store.get("bc-hl") || "null"); if (Array.isArray(a)) return a; } catch (e) {} const old = store.get("bc-me"); return old ? [old] : []; })().filter(p => PLAYERS.includes(p)));
+const hlc = P => ME.has(P) ? " hl" : "";
 let cfpOnly = false;
 const OV = new Map();          // user open/closed overrides per date group
 let groupKeys = [];            // upcoming group keys from last render
@@ -639,7 +662,7 @@ function pickCell(r, i) {
     val = `<span class="pt" data-k="p${r.g.n}-${i}" data-v="${s.p}">${esc(sgn(s.p))}</span>`;
   } else { cls += " k-" + s.k; val = `<span class="nil">${s.k === "out" ? "Out" : "Void"}</span>`; }
   const label = `${P}: ${pk}, confidence ${cf}` + (s.k === "pend" ? "" : s.k === "out" ? ", eliminated, 0" : s.k === "void" ? ", void, 0" : `, ${sgn(s.p)} points${s.k === "live" ? " if it ends now" : ""}`);
-  return `<div class="${cls}${P === me ? " me" : ""}" data-pl="${esc(P)}" title="${esc(label)}"><span class="who">${esc(P)}</span><span class="tm"><b>${esc(abbr(pk))}</b>${tag}</span>${val}</div>`;
+  return `<div class="${cls}${hlc(P)}" data-pl="${esc(P)}" title="${esc(label)}"><span class="who">${esc(P)}</span><span class="tm"><b>${esc(abbr(pk))}</b>${tag}</span>${val}</div>`;
 }
 
 function gameRow(r, withDate) {
@@ -742,7 +765,7 @@ function render(force) {
     const stats = dec ? `${t.w}–${t.l} · ${Math.round(t.w / dec * 100)}% · wtd ${Math.round(t.cw / t.cd * 100)}%` : "No games decided";
     const mv = t.move > 0 ? `<span class="mv up" title="Up ${t.move} since the last final">▲${t.move}</span>` : t.move < 0 ? `<span class="mv dn" title="Down ${-t.move} since the last final">▼${-t.move}</span>` : `<span class="mv"></span>`;
     const liveTxt = t.live ? `<span class="${t.live > 0 ? "pos" : "neg"}" data-k="l${t.i}" data-v="${t.live}">${esc(sgn(t.live))} live</span>${t.liveRank !== t.rank ? " · " + ord(t.liveRank) : ""}` : (t.pts < top.pts && finals ? esc(fmt(top.pts - t.pts)) + " back" : finals ? "Leader" : "");
-    return `<div class="br${finals && t.rank === 1 ? " lead" : ""}${t.name === me ? " me" : ""}" data-p="${esc(t.name)}" data-pl="${esc(t.name)}">
+    return `<div class="br${finals && t.rank === 1 ? " lead" : ""}${hlc(t.name)}" data-p="${esc(t.name)}" data-pl="${esc(t.name)}">
       <div class="rk"><b>${finals ? t.rank : "–"}</b>${mv}</div>
       <div class="pn"><b>${esc(t.name)}</b><span>${esc(stats)}</span></div>
       <div class="trk" aria-hidden="true">${t.live ? `<i style="left:${Math.min(v, lv)}%;width:${Math.abs(lv - v)}%;background:var(--live-dot);opacity:.4"></i>` : ""}<i style="left:${Math.min(z, v)}%;width:${Math.abs(v - z)}%;background:${t.pts >= 0 ? "var(--pos)" : "var(--neg)"}"></i><span class="z" style="left:${z}%"></span></div>
@@ -776,7 +799,7 @@ function render(force) {
 
   /* payouts */
   const mx = Math.max(0.01, ...tot.map(t => Math.abs(t.net)));
-  $("#net").innerHTML = [...tot].sort((a, b) => b.net - a.net).map(t => `<div class="pr" data-pl="${esc(t.name)}"><span>${esc(t.name)}</span>
+  $("#net").innerHTML = [...tot].sort((a, b) => b.net - a.net).map(t => `<div class="pr${hlc(t.name)}" data-pl="${esc(t.name)}"><span>${esc(t.name)}</span>
     <div class="trk"><i style="left:${t.net >= 0 ? 50 : 50 - Math.abs(t.net) / mx * 50}%;width:${Math.abs(t.net) / mx * 50}%;background:${t.net >= 0 ? "var(--pos)" : "var(--neg)"}"></i><span class="z" style="left:50%"></span></div>
     <b class="${t.net > 0 ? "pos" : t.net < 0 ? "neg" : ""}">${esc(money(t.net))}</b></div>`).join("");
   const tx = settle(tot);
@@ -899,12 +922,17 @@ $("#allBtn").addEventListener("click", () => {
 $("#cfpOnly").addEventListener("click", e => { cfpOnly = !cfpOnly; e.currentTarget.setAttribute("aria-pressed", cfpOnly); render(true); });
 
 /* ================= Highlight a player (no re-render) ================= */
-const sel = $("#me");
-sel.innerHTML += PLAYERS.map(p => `<option>${esc(p)}</option>`).join("");
-sel.value = me;
-sel.addEventListener("change", () => {
-  me = sel.value; store.set("bc-me", me);
-  $$("[data-pl]").forEach(el => el.classList.toggle("me", el.dataset.pl === me && (el.classList.contains("pk") || el.classList.contains("br"))));
+// each player's colour, applied wherever data-pl names them
+const pcss = document.createElement("style");
+pcss.textContent = PLAYERS.map((p, i) => `[data-pl="${p.replace(/["\\]/g, "\\$&")}"]{--pc:var(--pc${i % 5})}`).join("\n");
+document.head.appendChild(pcss);
+const CHECK = `<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5.2l2.2 2.2 4.8-5" fill="none" stroke="#fff" stroke-width="1.8"/></svg>`;
+$("#hl").innerHTML = PLAYERS.map((p, i) => `<label class="hc" data-pl="${esc(p)}"><input type="checkbox" value="${esc(p)}" id="hl-${i}"${ME.has(p) ? " checked" : ""}><span class="bx2">${CHECK}</span><span>${esc(p)}</span></label>`).join("");
+$("#hl").addEventListener("change", e => {
+  const cb = e.target; if (!cb.matches("input[type=checkbox]")) return;
+  cb.checked ? ME.add(cb.value) : ME.delete(cb.value);
+  store.set("bc-hl", JSON.stringify([...ME]));
+  $$(".pk[data-pl], .br[data-pl], .pr[data-pl]").forEach(el => el.classList.toggle("hl", ME.has(el.dataset.pl)));
 });
 
 /* ================= Feed ================= */
