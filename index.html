@@ -188,13 +188,28 @@ main section{padding-top:var(--s6)}
 .hlc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2)}
 .whoami .hc{min-height:52px;font-size:var(--t-md)}
 /* add-to-home-screen note */
-.a2{margin-top:var(--s3);padding:var(--s4);background:var(--gold-bg);border:1px solid var(--gold-ln);border-left:4px solid var(--gold-ln);border-radius:var(--r2)}
+.a2{margin-top:var(--s6);padding:var(--s4);background:var(--gold-bg);border:1px solid var(--gold-ln);border-left:4px solid var(--gold-ln);border-radius:var(--r2)}
 .a2h{display:flex;gap:var(--s3);align-items:center}
 .a2i{flex:none;border-radius:13px;box-shadow:0 2px 6px rgb(0 0 0/.18)}
 .a2k{display:inline-block;font:700 var(--t-xs)/1 var(--f-ui);text-transform:uppercase;letter-spacing:var(--ls-label);color:var(--gold)}
 .a2 h2{font-size:var(--d-md);margin-top:2px}
 .a2 p{margin:2px 0 0;font-size:var(--t-sm);color:var(--mut)}
 .a2tabs{display:flex;align-items:center;gap:var(--s1);margin:var(--s3) 0 var(--s2)}
+/* step animations: one shared 3s loop, each step starts a beat after the last */
+.fig{--acc:#0a84ff}.and .fig{--acc:#1a73e8}
+.a2steps li:nth-child(2) .fig *{animation-delay:.5s}.a2steps li:nth-child(3) .fig *{animation-delay:1s}.a2steps li:nth-child(4) .fig *{animation-delay:1.5s}
+.tapdot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:color-mix(in srgb,var(--acc) 30%,transparent);border:2px solid var(--acc);pointer-events:none;opacity:0;animation:tapdot 3s var(--ease) infinite}
+@keyframes tapdot{0%,30%{opacity:0;transform:scale(1.7)}42%{opacity:1;transform:scale(1)}52%{opacity:1;transform:scale(.75)}70%,100%{opacity:0;transform:scale(1.5)}}
+.fmenu .scr{animation:menuscroll 3s var(--ease) infinite}
+@keyframes menuscroll{0%,8%{transform:translateY(14px)}30%,100%{transform:translateY(0)}}
+.fmenu .on{animation:rowon 3s var(--ease) infinite}
+@keyframes rowon{0%,40%{background:var(--sf);box-shadow:none}52%,92%{background:color-mix(in srgb,var(--acc) 14%,var(--sf));box-shadow:inset 3px 0 0 var(--acc)}100%{background:var(--sf);box-shadow:none}}
+.fdlg .go{animation:press 3s var(--ease) infinite}
+@keyframes press{0%,40%{transform:scale(1);box-shadow:0 0 0 0 transparent}48%{transform:scale(.86)}58%{transform:scale(1.06);box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 25%,transparent)}70%,100%{transform:scale(1);box-shadow:0 0 0 0 transparent}}
+.fhome .me{animation:pop 3s var(--ease) infinite}
+@keyframes pop{0%{transform:scale(.2);opacity:0}16%{transform:scale(1.15);opacity:1}26%,86%{transform:scale(1);opacity:1}100%{transform:scale(.9);opacity:0}}
+.fhome .me img{animation:glow 3s ease-in-out infinite}
+@keyframes glow{0%,30%{box-shadow:0 0 0 2px var(--gold-ln),0 2px 6px rgb(0 0 0/.25)}55%{box-shadow:0 0 0 5px color-mix(in srgb,var(--gold-ln) 45%,transparent),0 2px 10px rgb(0 0 0/.3)}80%,100%{box-shadow:0 0 0 2px var(--gold-ln),0 2px 6px rgb(0 0 0/.25)}}
 .a2tabs button{min-height:40px;padding:0 var(--s3);border:1px solid var(--ln2);border-radius:999px;background:var(--sf);color:var(--ink);font:500 var(--t-sm) var(--f-ui);cursor:pointer}
 .a2tabs button[aria-selected=true]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
 .a2steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s2);counter-reset:st}
@@ -211,8 +226,10 @@ main section{padding-top:var(--s6)}
 .fbar{display:flex;align-items:center;gap:8px;width:86%;padding:8px 10px;border-radius:14px;background:var(--sf);box-shadow:0 1px 3px rgb(0 0 0/.15);font-size:11px;color:var(--mut)}
 .fbar .u{flex:1;min-width:0;padding:4px 8px;border-radius:8px;background:var(--sf2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fmenu{width:86%;border-radius:10px;background:var(--sf);box-shadow:0 1px 3px rgb(0 0 0/.15);font-size:12px;overflow:hidden}
-.fmenu div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;color:var(--mut)}
-.fmenu div+div{border-top:1px solid var(--ln)}
+.fmenu .scr>div{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;color:var(--mut)}
+.fmenu .scr>div+div{border-top:1px solid var(--ln)}
+.fmenu .on,.fdlg .go{position:relative}
+.fmenu .on .tapdot{left:82%;top:50%}.fdlg .go .tapdot{left:50%;top:50%}
 .fmenu .on{color:var(--ink);font-weight:600;background:color-mix(in srgb,#0a84ff 12%,var(--sf));box-shadow:inset 3px 0 0 #0a84ff}
 .and .fmenu .on{background:color-mix(in srgb,#1a73e8 12%,var(--sf));box-shadow:inset 3px 0 0 #1a73e8}
 .fdlg{display:flex;align-items:center;gap:8px;width:86%;padding:8px;border-radius:10px;background:var(--sf);box-shadow:0 1px 3px rgb(0 0 0/.15);font-size:12px;font-weight:600}
@@ -223,10 +240,18 @@ main section{padding-top:var(--s6)}
 .fhome i{width:28px;height:28px;border-radius:7px;background:var(--ln)}
 .fhome .me{display:grid;justify-items:center;grid-column:2/span 2;gap:2px;font-size:9px;font-weight:600;color:var(--ink)}
 .fhome .me img{border-radius:9px;box-shadow:0 0 0 2px var(--gold-ln),0 2px 6px rgb(0 0 0/.25)}
-.a2x{margin-left:auto;min-height:40px}
+.a2top{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-bottom:var(--s2)}
+.a2x{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 var(--s4);border:0;border-radius:999px;background:var(--brand);color:#fff;font:600 var(--t-md)/1 var(--f-ui);cursor:pointer;box-shadow:0 2px 6px rgb(0 0 0/.2);transition:background .2s,transform .1s}
+.a2x span{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgb(255 255 255/.2);font-size:13px}
+.a2x:hover{background:var(--brand2)}.a2x:active{transform:scale(.96)}
+.a2x:focus-visible{outline:3px solid var(--gold-ln);outline-offset:2px}
+.upd{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:var(--s3);width:max-content;max-width:calc(100% - 24px);padding:var(--s2) var(--s2) var(--s2) var(--s4);background:var(--ink);color:var(--bg);border-radius:999px;box-shadow:0 6px 20px rgb(0 0 0/.3);font-size:var(--t-sm);animation:upin .4s var(--ease)}
+.upd[hidden]{display:none}
+.upd .a2x{min-height:40px;background:var(--gold-ln);color:#1a1405}
+@keyframes upin{from{transform:translate(-50%,20px);opacity:0}}
 .lnk{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 @media(max-width:760px){.a2{padding:var(--s3)}.a2steps{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 calc(-1 * var(--s3));padding:0 var(--s3) var(--s1);scroll-padding:0 var(--s3);scrollbar-width:none}.a2steps::-webkit-scrollbar{display:none}.a2steps li{flex:0 0 min(230px,72%);scroll-snap-align:start}.a2 h2{font-size:var(--d-sm)}.a2i{width:48px;height:48px}}
-@media(prefers-reduced-motion:reduce){.tap::after{animation:none}}
+@media(prefers-reduced-motion:reduce){.tap::after,.tapdot,.fmenu .scr,.fmenu .on,.fdlg .go,.fhome .me,.fhome .me img{animation:none}.tapdot{display:none}.fmenu .on{background:color-mix(in srgb,var(--acc) 14%,var(--sf));box-shadow:inset 3px 0 0 var(--acc)}}
 @media(max-width:860px){.whoami{grid-template-columns:minmax(0,1fr)}}
 .hc{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 var(--s2);border:1px solid var(--ln2);border-top:3px solid var(--pc);border-radius:var(--r2);background:var(--sf);font-weight:500;font-size:var(--t-sm);cursor:pointer;user-select:none;transition:background .2s,border-color .2s,color .2s,transform .1s}
 .hc:hover{border-color:var(--pc)}
@@ -405,19 +430,6 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
     <div class="whot"><h2 aria-hidden="true">Who are you?</h2><p id="whos">Tap your name to light up your picks, standing and payout across the page.</p></div>
     <div class="hlc" id="hl"></div>
   </fieldset>
-  <aside class="a2 rise" id="a2hs" aria-labelledby="a2t" hidden>
-    <div class="a2h">
-      <img src="icon.svg" alt="" width="56" height="56" class="a2i">
-      <div><span class="a2k">Important note</span><h2 id="a2t">Add Bowl Challenge to your home screen</h2>
-        <p>It opens full screen like an app, so live scores are one tap away.</p></div>
-    </div>
-    <div class="a2tabs" role="tablist" aria-label="Phone type">
-      <button type="button" role="tab" id="a2-ios" aria-controls="a2steps">iPhone</button>
-      <button type="button" role="tab" id="a2-and" aria-controls="a2steps">Android</button>
-      <button type="button" class="btn a2x" id="a2x" aria-label="Got it, hide this note">Got it ✕</button>
-    </div>
-    <ol class="a2steps" id="a2steps" role="tabpanel"></ol>
-  </aside>
   <section id="standings" style="padding-top:var(--s4)">
     <div class="board panel rise" id="board" aria-label="Standings"></div>
   </section>
@@ -427,6 +439,19 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
     <div class="spot" id="spot"></div>
   </section>
 
+  <aside class="a2" id="a2hs" aria-labelledby="a2t" hidden>
+    <div class="a2top"><span class="a2k">Important note</span><button type="button" class="a2x" id="a2x" aria-label="Got it, hide this note">Got it <span aria-hidden="true">✕</span></button></div>
+    <div class="a2h">
+      <img src="icon.svg" alt="" width="56" height="56" class="a2i">
+      <div><h2 id="a2t">Add Bowl Challenge to your home screen</h2>
+        <p>It opens full screen like an app, so live scores are one tap away.</p></div>
+    </div>
+    <div class="a2tabs" role="tablist" aria-label="Phone type">
+      <button type="button" role="tab" id="a2-ios" aria-controls="a2steps">iPhone</button>
+      <button type="button" role="tab" id="a2-and" aria-controls="a2steps">Android</button>
+    </div>
+    <ol class="a2steps" id="a2steps" role="tabpanel"></ol>
+  </aside>
   <section id="games">
     <div class="sh">
       <div><h2>Games</h2>
@@ -474,6 +499,8 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
     <div class="champs" id="hist"></div>
   </section>
 </main>
+
+<div class="upd" id="upd" role="status" hidden><span>The dashboard was just updated.</span><button type="button" class="a2x" id="updb">Refresh</button></div>
 
 <footer class="wrap">
   <p>Scores from ESPN's public college football scoreboard, checked every 30 seconds during games and every 5 minutes otherwise. Picks from the 2026–27 Bowl Challenge master workbook, which stays the official record.</p>
@@ -1019,23 +1046,24 @@ whoNote();
   const HDOTS = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>`;
   const PHONE = sv(`<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/>`, 15);
   const ICON = s => `<img src="icon.svg" alt="" width="${s}" height="${s}">`;
+  const DOT = `<span class="tapdot"></span>`;
   const home = `<div class="fhome"><i></i><i></i><i></i><i></i><div class="me">${ICON(36)}<span>Bowl Challenge</span></div></div>`;
   const STEPS = {
     ios: [
       [`<div class="fbar"><span class="u">lukepmarketing.github.io</span><span class="tap">${SHARE}</span><span class="tap">${HDOTS}</span></div>`,
         `In <b>Safari</b>, tap <b>Share</b> at the bottom of the screen. If you only see <b>•••</b>, tap that first, then <b>Share</b>.`],
-      [`<div class="fmenu"><div>Add to Favorites <span>☆</span></div><div class="on">Add to Home Screen ${PLUS}</div><div>Find on Page <span>⌕</span></div></div>`,
+      [`<div class="fmenu"><div class="scr"><div>Add to Favorites <span>☆</span></div><div class="on">Add to Home Screen ${PLUS}${DOT}</div><div>Find on Page <span>⌕</span></div></div></div>`,
         `Scroll down and tap <b>Add to Home Screen</b>. Not listed? Tap <b>View More</b> or <b>Edit Actions</b>.`],
-      [`<div class="fdlg">${ICON(28)}<span>Bowl Challenge</span><span class="go">Add</span></div>`,
+      [`<div class="fdlg">${ICON(28)}<span>Bowl Challenge</span><span class="go">Add${DOT}</span></div>`,
         `Leave <b>Open as Web App</b> on if you see it, then tap <b>Add</b> in the top corner.`],
       [home, `Open it from your home screen. It runs full screen, just like an app.`]
     ],
     and: [
       [`<div class="fbar"><span class="u">lukepmarketing.github.io</span><span class="tap">${DOTS}</span></div>`,
         `In <b>Chrome</b>, tap the <b>⋮</b> menu in the top-right corner.`],
-      [`<div class="fmenu"><div>Share…</div><div class="on">Add to home screen ${PHONE}</div><div>Desktop site</div></div>`,
+      [`<div class="fmenu"><div class="scr"><div>Share…</div><div class="on">Add to home screen ${PHONE}${DOT}</div><div>Desktop site</div></div></div>`,
         `Tap <b>Add to home screen</b>. Some phones call it <b>Install app</b>.`],
-      [`<div class="fdlg">${ICON(28)}<span>Bowl Challenge</span><span class="go">Install</span></div>`,
+      [`<div class="fdlg">${ICON(28)}<span>Bowl Challenge</span><span class="go">Install${DOT}</span></div>`,
         `Tap <b>Install</b> (or <b>Add</b>) to confirm.`],
       [home, `Open it from your home screen. It runs full screen, just like an app.`]
     ]
@@ -1085,8 +1113,38 @@ async function load() {
   timer = setTimeout(load, liveNow || soon ? 30000 : 300000);
 }
 
-$("#rf").addEventListener("click", load);
+$("#rf").addEventListener("click", () => { load(); checkUpdate(true); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - fetchedAt > 30000) load(); });
+
+/* ================= Self-update =================
+   A home-screen copy is only a shortcut to this URL, but phones resume the page
+   from memory instead of reloading it, so it can keep running old code for days.
+   Check the live page's build stamp on open / return / refresh and reload when it
+   has changed (or offer a button if the person is mid-read). */
+const BUILD = "20261216023557";
+{
+  const u = new URL(location.href);
+  if (u.searchParams.has("v")) { u.searchParams.delete("v"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
+}
+let lastCheck = 0;
+async function checkUpdate(auto) {
+  if (!/^https?:$/.test(location.protocol) || BUILD.startsWith("/*")) return;
+  lastCheck = Date.now();
+  try {
+    const r = await fetch(location.pathname + "?build=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) return;
+    const m = (await r.text()).match(/const BUILD = "(\d+)"/);
+    if (!m || m[1] === BUILD || m[1] < BUILD) return;
+    const tried = sessionStorage.getItem("bc-upd") === m[1];
+    if (auto && !tried) { sessionStorage.setItem("bc-upd", m[1]); location.replace(location.pathname + "?v=" + m[1] + location.hash); return; }
+    $("#upd").hidden = false;
+    $("#updb").onclick = () => location.replace(location.pathname + "?v=" + m[1] + location.hash);
+  } catch (e) {}
+}
+setTimeout(() => checkUpdate(true), 4000);                       // just opened
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastCheck > 60000) checkUpdate(true); });  // came back to it
+addEventListener("pageshow", e => { if (e.persisted) checkUpdate(true); });
+setInterval(() => { if (!document.hidden) checkUpdate(false); }, 10 * 60000);   // reading for a while: offer, don't force
 setInterval(tick, 5000);
 
 /* section nav highlight */
