@@ -275,6 +275,16 @@ details .in2{padding:0 var(--s4) var(--s3)}
 .rules p{margin:0;font-size:var(--t-sm);color:var(--mut)}
 .mults{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);margin-top:var(--s2);font:700 var(--t-md)/1.3 var(--f-disp);text-transform:uppercase}
 .mults em{font-style:normal;color:var(--gold)}
+.champs{display:flex;gap:var(--s2);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:var(--s1);scrollbar-width:thin}
+.ch{flex:0 0 auto;width:200px;scroll-snap-align:start;display:flex;gap:var(--s3);align-items:center;padding:var(--s3);background:var(--sf);border:1px solid var(--ln);border-top:3px solid var(--gold-ln);border-radius:var(--r2)}
+@media(min-width:1000px){.champs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));overflow:visible}.ch{width:auto}}
+.ch svg{flex:none;color:var(--gold)}
+.ch .yr{display:block;font:700 var(--t-sm)/1 var(--f-disp);letter-spacing:var(--ls-label);color:var(--gold)}
+.ch b{display:block;font:800 var(--d-md)/1.1 var(--f-disp);text-transform:uppercase;letter-spacing:var(--ls-disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch small{display:block;font-size:var(--t-xs);line-height:1.3;color:var(--mut)}
+.ch>div{min-width:0;flex:1}
+.ch.now{background:var(--sf2);border-top:3px dashed var(--ln2)}
+.ch.now svg,.ch.now .yr{color:var(--mut)}
 footer{padding:var(--s6) 0 var(--s7);color:var(--mut);font-size:var(--t-xs)}
 footer p{margin:0 0 var(--s2);max-width:80ch}
 
@@ -368,7 +378,11 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
       <div><h3>Voided games</h3><p>Canceled, or a team replaced after picks lock: zero for everyone. The number stays used.</p></div>
       <div><h3>Example</h3><p>Texas wins a quarterfinal 38–20 and you had them at 12: 18 × 12 × 1.5 = +324. The other side: −324.</p></div>
     </div>
-    <p class="mut" style="margin-top:16px;font-size:14px" id="hist"></p>
+  </section>
+
+  <section id="champs">
+    <div class="sh"><div><h2>Past champions</h2><p id="titles"></p></div></div>
+    <div class="champs" id="hist"></div>
   </section>
 </main>
 
@@ -431,14 +445,15 @@ const GAMES = [
 ];
 
 const API = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?seasontype=3&week=1&groups=80&limit=100";
-const HIST = [["2021","Marcus"],["2022","Marcus"],["2023","Nick"],["2024","Nick"]];
+const HIST = [["2021","Marcus",68],["2022","Marcus",1914],["2023","Nick",2424],["2024","Nick",178.5]]; // year, champion, winning margin (History sheet)
+const TROPHY = `<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v2H8v-2h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3V3zm0 4H6v1a2 2 0 0 0 1.2 1.8A5 5 0 0 1 7 9V7zm10 0v2c0 .3 0 .5-.2.8A2 2 0 0 0 18 8V7h-1zM6 20h12v2H6z"/></svg>`;
 const ALIAS = {appstate:"appalachianstate"};
 const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = s => { const k = String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); return ALIAS[k] || k; };
 const same = (a, b) => !!a && !!b && norm(a) === norm(b);
-const fmt = n => (Math.round(n * 10) / 10).toLocaleString();
+const fmt = n => (Math.round(n * 10) / 10).toLocaleString().replace("-", "−");
 const sgn = n => n > 0 ? "+" + fmt(n) : n < 0 ? "−" + fmt(-n) : "0";
 const money = n => (n > 0.004 ? "+$" : n < -0.004 ? "−$" : "$") + Math.abs(n).toFixed(2);
 const ord = n => n + (["th","st","nd","rd"][(n % 100 - 20) % 10] || ["th","st","nd","rd"][n % 100] || "th");
@@ -768,7 +783,13 @@ function render(force) {
   $("#tx").innerHTML = tx.length ? tx.map(([a, b, c]) => `<div class="tx"><span><b>${esc(a)}</b> pays <b>${esc(b)}</b></span><b class="num">$${(c / 100).toFixed(2)}</b></div>`).join("") : `<div class="tx mut">Nobody owes anything yet.</div>`;
   $("#h2h").innerHTML = `<tr><th>Payer</th>${PLAYERS.map(p => `<th>${esc(p)}</th>`).join("")}<th>Owes</th></tr>` +
     PLAYERS.map((p, i) => `<tr><td>${esc(p)}</td>${D.owe[i].map((v, j) => `<td>${i === j ? "–" : v ? "$" + v.toFixed(2) : ""}</td>`).join("")}<td><b>$${D.owe[i].reduce((s, v) => s + v, 0).toFixed(2)}</b></td></tr>`).join("");
-  $("#hist").textContent = "Past champions: " + HIST.map(([y, n]) => y + " " + n).join(" · ") + ".";
+  const wins = {};
+  const champ = HIST.map(([y, n, m]) => { wins[n] = (wins[n] || 0) + 1; return `<div class="ch">${TROPHY}<div><span class="yr">${esc(y)}</span><b>${esc(n)}</b><small>Won by ${esc(fmt(m))} · ${ord(wins[n])} title</small></div></div>`; });
+  const nowName = finals === GAMES.length ? top.name : !finals ? "TBD" : tied.length > 1 ? "Tied" : top.name;
+  const nowSub = finals === GAMES.length ? "Champion" : finals ? (tied.length > 1 ? tied.map(t => t.name).join(" & ") : "Leading by " + fmt(top.pts - second.pts)) : "Season underway";
+  champ.push(`<div class="ch${finals === GAMES.length ? "" : " now"}">${TROPHY}<div><span class="yr">2026–27</span><b>${esc(nowName)}</b><small>${esc(nowSub)}</small></div></div>`);
+  $("#hist").innerHTML = champ.reverse().join("");
+  $("#titles").textContent = Object.entries(wins).sort((a, b) => b[1] - a[1]).map(([n, c]) => `${n} ${c} ${c === 1 ? "title" : "titles"}`).join(" · ");
 
   animateChanges();
   if (focusId && document.activeElement !== document.getElementById(focusId)) { const f = document.getElementById(focusId); if (f) f.focus({ preventScroll: true }); }
