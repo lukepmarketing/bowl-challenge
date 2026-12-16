@@ -175,9 +175,13 @@ main section{padding-top:var(--s6)}
 .pks .pk.hl{box-shadow:inset 0 0 0 2px var(--pc)}
 .pk.hl .who{color:var(--pc);font-weight:600}
 /* highlight picker */
-.hlrow{border:0;margin:0 0 var(--s3);padding:0;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--s3)}
-.hlrow legend{float:left;font-size:var(--t-sm);color:var(--mut);padding:0}
-.hlc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s1);max-width:620px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.whoami{margin:var(--s4) 0 0;padding:var(--s4);display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);align-items:center;gap:var(--s3) var(--s5);border-top:3px solid var(--brand)}
+.whoami h2{font-size:var(--d-xl);line-height:1}
+.whoami p{margin:var(--s1) 0 0;font-size:var(--t-sm);color:var(--mut);max-width:44ch}
+.hlc{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2)}
+.whoami .hc{min-height:52px;font-size:var(--t-md)}
+@media(max-width:860px){.whoami{grid-template-columns:minmax(0,1fr)}}
 .hc{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 var(--s2);border:1px solid var(--ln2);border-top:3px solid var(--pc);border-radius:var(--r2);background:var(--sf);font-weight:500;font-size:var(--t-sm);cursor:pointer;user-select:none;transition:background .2s,border-color .2s,color .2s,transform .1s}
 .hc:hover{border-color:var(--pc)}
 .hc:active{transform:scale(.97)}
@@ -189,7 +193,7 @@ main section{padding-top:var(--s6)}
 .hc:has(input:checked) .bx2 svg{opacity:1}
 .hc:has(input:focus-visible){outline:3px solid var(--live-dot);outline-offset:2px}
 .hc span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:560px){.hlrow{grid-template-columns:minmax(0,1fr)}.hlrow legend{float:none;margin-bottom:var(--s1)}.hc .bx2{display:none}.hlc{display:flex;flex-wrap:wrap}.hc{flex:1 1 auto;padding:0 var(--s2)}}
+@media(max-width:560px){.hc .bx2{display:none}.hlc{display:flex;flex-wrap:wrap}.hc{flex:1 1 auto;padding:0 var(--s2)}.whoami{padding:var(--s3)}}
 .key{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center;font-size:var(--t-xs);color:var(--mut)}
 .key span{display:inline-flex;align-items:center;gap:6px}
 .key .pt{font-size:var(--t-md)}
@@ -350,7 +354,12 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
 </div>
 
 <main class="wrap">
-  <section id="standings" style="padding-top:0">
+  <fieldset class="whoami panel rise" id="who">
+    <legend class="sr">Highlight players</legend>
+    <div class="whot"><h2 aria-hidden="true">Who are you?</h2><p id="whos">Tap your name to light up your picks, standing and payout across the page.</p></div>
+    <div class="hlc" id="hl"></div>
+  </fieldset>
+  <section id="standings" style="padding-top:var(--s4)">
     <div class="board panel rise" id="board" aria-label="Standings"></div>
   </section>
 
@@ -369,7 +378,6 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
         <button class="btn" id="allBtn" type="button">Expand all</button>
       </div>
     </div>
-    <fieldset class="hlrow"><legend>Highlight</legend><div class="hlc" id="hl"></div></fieldset>
     <div id="glist"></div>
   </section>
 </main>
@@ -933,7 +941,14 @@ $("#hl").addEventListener("change", e => {
   cb.checked ? ME.add(cb.value) : ME.delete(cb.value);
   store.set("bc-hl", JSON.stringify([...ME]));
   $$(".pk[data-pl], .br[data-pl], .pr[data-pl]").forEach(el => el.classList.toggle("hl", ME.has(el.dataset.pl)));
+  whoNote();
 });
+function whoNote() {
+  const on = PLAYERS.filter(p => ME.has(p));
+  $("#whos").textContent = !on.length ? "Tap your name to light up your picks, standing and payout across the page."
+    : `Highlighting ${on.length > 1 ? on.slice(0, -1).join(", ") + " & " + on.at(-1) : on[0]}. Tap a name again to turn it off.`;
+}
+whoNote();
 
 /* ================= Feed ================= */
 function tick() {
