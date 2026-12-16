@@ -178,7 +178,14 @@ main section{padding-top:var(--s6)}
 .lg{width:22px;height:22px;flex:none;object-fit:contain}
 .lgx{width:22px;height:22px;flex:none;border-radius:var(--r1);background:var(--ln)}
 .tl{display:flex;align-items:center;gap:var(--s2);min-height:28px}
-.tn{flex:1;font:700 var(--d-sm)/1.1 var(--f-disp);text-transform:uppercase;letter-spacing:var(--ls-disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn{flex:1;display:flex;align-items:flex-start;font:700 var(--d-sm)/1.1 var(--f-disp);text-transform:uppercase;letter-spacing:var(--ls-disp);white-space:nowrap}
+.tnx{overflow:hidden;text-overflow:ellipsis}
+.rnk{flex:none;margin-left:3px;font:700 max(10px,.6em)/1 var(--f-ui);letter-spacing:0;color:var(--gold);vertical-align:baseline;position:relative;top:-.05em}
+.tl.l .rnk{color:var(--mut)}
+.tl.w .tn::after{align-self:center}
+.odds{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px var(--s3);margin-top:var(--s1);font-size:var(--t-xs);color:var(--mut);font-variant-numeric:tabular-nums}
+.odds b{color:var(--ink);font-weight:600}
+.odds .ok{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:var(--ls-label)}
 .sc{font:800 var(--d-md)/1 var(--f-disp);font-variant-numeric:tabular-nums;min-width:2ch;text-align:right;border-radius:var(--r1)}
 .tl.l .tn,.tl.l .sc{color:var(--mut);font-weight:600}
 .tl.w .tn::after{content:"";display:inline-block;margin-left:6px;border:5px solid transparent;border-right-color:currentColor;vertical-align:1px;transform:translateX(0)}
@@ -526,7 +533,7 @@ footer p{margin:0 0 var(--s2);max-width:80ch}
 <div class="upd" id="upd" role="status" hidden><span>The dashboard was just updated.</span><button type="button" class="a2x" id="updb">Refresh</button></div>
 
 <footer class="wrap">
-  <p>Scores from ESPN's public college football scoreboard, checked every 30 seconds during games and every 5 minutes otherwise. Picks from the 2026–27 Bowl Challenge master workbook, which stays the official record.</p>
+  <p>Scores from ESPN's public college football scoreboard, checked every 30 seconds during games and every 5 minutes otherwise. Rankings and betting lines (DraftKings) come from ESPN too; once a game kicks off it keeps the pregame closing line, never a live one.Picks from the 2026–27 Bowl Challenge master workbook, which stays the official record.</p>
   <p><button type="button" class="lnk" id="a2show">How to add this to your home screen</button></p>
 </footer>
 
@@ -607,6 +614,11 @@ let cfpOnly = false;
 const OV = new Map();          // user open/closed overrides per date group
 let groupKeys = [];            // upcoming group keys from last render
 try { const s = JSON.parse(store.get("bc-ev") || "null"); if (s && s.ev) { EV = s.ev; INFO = s.info || {}; fetchedAt = s.at || 0; } } catch(e) {}
+// betting lines per ESPN event id: { hml, aml, hsp, asp, det, src: "pre" | "live" | "final" }
+// "pre" = last line seen before kickoff; "live"/"final" = DraftKings closing line fetched after kickoff
+let ODDS = {};
+try { ODDS = JSON.parse(store.get("bc-odds") || "{}") || {}; } catch(e) {}
+const mlStr = v => v == null || v === "" ? "" : typeof v === "number" ? (v > 0 ? "+" + v : String(v)) : String(v);
 
 /* ================= Data (unchanged scoring) ================= */
 function parse(json) {
@@ -617,14 +629,25 @@ function parse(json) {
     const comps = (c.competitors || []).map(t => ({ name: (t.team && t.team.location) || "", score: Number(t.score) || 0, id: t.team && t.team.id }));
     for (const t of c.competitors || []) {
       const tm = t.team || {}; if (!tm.location || tm.location === "TBD") continue;
-      info[norm(tm.location)] = { abbr: tm.abbreviation || "", color: /^[0-9a-f]{6}$/i.test(tm.color || "") ? "#" + tm.color : "", id: /^\d+$/.test(tm.id || "") ? tm.id : "" };
+      const rk = Number(t.curatedRank && t.curatedRank.current);
+      info[norm(tm.location)] = { abbr: tm.abbreviation || "", color: /^[0-9a-f]{6}$/i.test(tm.color || "") ? "#" + tm.color : "", id: /^\d+$/.test(tm.id || "") ? tm.id : "", rank: rk >= 1 && rk <= 25 ? rk : 0 };
+    }
+    // pregame line: only taken while the game hasn't started, so a live line never shows
+    let odds = null;
+    if ((st.state || "pre") === "pre" && Array.isArray(c.odds) && c.odds.length) {
+      const o = c.odds.find(x => !/live/i.test((x.provider && x.provider.name) || "")) || c.odds[0];
+      const ml = x => (x && ((x.close && x.close.odds) || (x.open && x.open.odds))) || "";
+      const ln = x => (x && x.close && x.close.line) || "";
+      const ps = o.pointSpread || {}, mo = o.moneyline || {};
+      odds = { hml: ml(mo.home) || mlStr(o.homeTeamOdds && o.homeTeamOdds.moneyLine), aml: ml(mo.away) || mlStr(o.awayTeamOdds && o.awayTeamOdds.moneyLine), hsp: ln(ps.home), asp: ln(ps.away), det: o.details || "", src: "pre" };
+      if (!odds.hsp && typeof o.spread === "number") { odds.hsp = String(o.spread); odds.asp = String(-o.spread); }
     }
     let state = st.state || "pre";
     let ppd = /POSTPON|DELAY|SUSPEND/.test(st.name || "");
     if (/CANCEL|FORFEIT/.test(st.name || "")) state = "void";
     else if (state === "post" && !st.completed) { state = "pre"; ppd = true; }
     const sit = c.situation || {}, lp = sit.lastPlay || {};
-    ev[e.id] = { state, ppd, comps, detail: st.shortDetail || st.detail || "", date: e.date, sit: sit.downDistanceText || "", poss: sit.possession || "", prob: lp.probability ? { h: lp.probability.homeWinPercentage, a: lp.probability.awayWinPercentage } : null, home: ((c.competitors || []).find(t => t.homeAway === "home") || {}).team?.location || "" };
+    ev[e.id] = { state, ppd, comps, detail: st.shortDetail || st.detail || "", date: e.date, sit: sit.downDistanceText || "", poss: sit.possession || "", prob: lp.probability ? { h: lp.probability.homeWinPercentage, a: lp.probability.awayWinPercentage } : null, home: ((c.competitors || []).find(t => t.homeAway === "home") || {}).team?.location || "", odds };
   }
   return { ev, info };
 }
@@ -755,11 +778,33 @@ function logo(n) {
 }
 
 /* ================= Components ================= */
+// team name with its ranking (#1–25) as a superscript; the name truncates, the rank never does
+function tname(n, label) {
+  const rk = n ? tinfo(n).rank : 0;
+  return `<span class="tn${n ? "" : " tbd"}"><span class="tnx">${esc(label)}</span>${rk ? `<sup class="rnk" title="Ranked No. ${rk}">#${rk}</sup>` : ""}</span>`;
+}
+
+// pregame spread and moneyline; frozen at the closing line once the game starts
+function oddsLine(r) {
+  const o = ODDS[r.g.espn], e = r.e;
+  if (!o || !e || !r.A || !r.B || r.state === "void") return "";
+  const aHome = same(e.home, r.A);
+  const mlA = aHome ? o.hml : o.aml, mlB = aHome ? o.aml : o.hml;
+  const minus = s => String(s).replace(/^-/, "−");
+  const fl = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n);
+  const nA = parseFloat(aHome ? o.hsp : o.asp);
+  const spread = !isNaN(nA) ? (nA === 0 ? "Pick'em" : nA < 0 ? abbr(r.A) + " " + fl(nA) : abbr(r.B) + " " + fl(-nA)) : o.det ? minus(o.det).replace(/ -/, " −") : "";
+  const ml = mlA || mlB ? `${esc(abbr(r.A))} <b>${esc(minus(mlA || "–"))}</b> · ${esc(abbr(r.B))} <b>${esc(minus(mlB || "–"))}</b>` : "";
+  if (!spread && !ml) return "";
+  const started = r.state !== "pre";
+  return `<div class="odds" title="DraftKings line via ESPN${started ? ", as of kickoff" : ""}"><span class="ok">${started ? "Pregame line" : "Line"}</span>${spread ? `<span>Spread <b>${esc(spread)}</b></span>` : ""}${ml ? `<span>ML ${ml}</span>` : ""}</div>`;
+}
+
 function teamLine(r, side) {
   const n = side === "a" ? r.A : r.B, sc = side === "a" ? r.sa : r.sb;
   const show = r.state === "in" || r.state === "post";
   const cls = r.state === "post" ? (same(n, r.winner) ? "w" : "l") : "";
-  return `<div class="tl ${cls}">${logo(n)}<span class="tn${n ? "" : " tbd"}">${esc(n || tbd(r, side))}</span>${show ? `<span class="sc" data-k="s${r.g.n}${side}" data-v="${sc}" data-a="bump">${sc}</span>` : ""}</div>`;
+  return `<div class="tl ${cls}">${logo(n)}${tname(n, n || tbd(r, side))}${show ?`<span class="sc" data-k="s${r.g.n}${side}" data-v="${sc}" data-a="bump">${sc}</span>` : ""}</div>`;
 }
 
 function status(r) {
@@ -787,7 +832,7 @@ function gameRow(r, withDate) {
   const g = r.g, cfp = isCfp(g), bl = bowlLabel(g);
   const meta = (cfp ? `<span class="rnd">${esc(roundLabel(g) + multTag(g))}</span>` : "") + esc(bl) + (withDate ? (bl || cfp ? " · " : "") + esc(shortDay(r.kick)) : "");
   return `<article class="gr${cfp ? " cfp" : ""}${r.state === "in" ? " is-live" : ""}">
-    <div class="gm"><div class="meta"><span>${meta}</span>${status(r)}</div>${teamLine(r, "a")}${teamLine(r, "b")}</div>
+    <div class="gm"><div class="meta"><span>${meta}</span>${status(r)}</div>${teamLine(r, "a")}${teamLine(r, "b")}${oddsLine(r)}</div>
     <div class="pks">${PLAYERS.map((_, i) => pickCell(r, i)).join("")}</div>
   </article>`;
 }
@@ -809,7 +854,7 @@ function spotCard(r) {
   }
   return `<article class="lc${live ? " is-live" : ""}${cfp ? " cfp" : ""}">
     <div class="lch">${live ? `<span class="lv"><span class="dot on"></span>Live · ${esc(r.detail)}</span>` : `<span>${esc(r.ppd ? (r.detail || "Postponed") : when(r.kick))} · ${esc(g.tv)}</span>`}<span>${esc(name)}</span></div>
-    <div class="lcb">${teamLine(r, "a")}${teamLine(r, "b")}${extra}</div>
+    <div class="lcb">${teamLine(r, "a")}${teamLine(r, "b")}${oddsLine(r)}${extra}</div>
     <div class="pks">${PLAYERS.map((_, i) => pickCell(r, i)).join("")}</div>
   </article>`;
 }
@@ -1101,7 +1146,7 @@ function bracketBox(r) {
     const n = side === "a" ? r.A : r.B, sc = side === "a" ? r.sa : r.sb;
     const cls = r.state === "post" ? (same(n, r.winner) ? "w" : "l") : "";
     const c = n ? count(n) : 0;
-    return `<div class="tl ${cls}">${logo(n)}<span class="tn${n ? "" : " tbd"}">${esc(n || tbd(r, side))}</span>${c ? `<span class="np" title="${c} of you picked ${esc(n)}">${c}</span>` : ""}${r.state === "post" || r.state === "in" ? `<span class="sc">${sc}</span>` : ""}</div>`;
+    return `<div class="tl ${cls}">${logo(n)}${tname(n, n || tbd(r, side))}${c ?`<span class="np" title="${c} of you picked ${esc(n)}">${c}</span>` : ""}${r.state === "post" || r.state === "in" ? `<span class="sc">${sc}</span>` : ""}</div>`;
   };
   const st = r.state === "in" ? `<span class="st live"><span class="dot on"></span>${esc(r.detail)}</span>` : r.state === "post" ? "Final" : r.state === "void" ? "Void" : esc(shortDay(r.kick));
   return `<div class="bx${r.state === "in" ? " is-live" : ""}"><small><span>${esc(bowlLabel(g) || roundLabel(g))}</span><span>${st}</span></small>${line("a")}${line("b")}</div>`;
@@ -1239,6 +1284,9 @@ async function load() {
     const p = parse(await r.json());
     EV = p.ev; INFO = Object.assign(INFO, p.info); fetchedAt = Date.now(); err = "";
     store.set("bc-ev", JSON.stringify({ ev: EV, info: INFO, at: fetchedAt }));
+    let oc = false;
+    for (const [id, e] of Object.entries(EV)) if (e.odds && e.state === "pre") { ODDS[id] = e.odds; oc = true; }
+    if (oc) store.set("bc-odds", JSON.stringify(ODDS));
   } catch (e) {
     err = "Couldn't reach the ESPN scoreboard. Retrying.";
   }
@@ -1247,6 +1295,39 @@ async function load() {
   const liveNow = Object.values(EV).some(e => e.state === "in");
   const soon = GAMES.some(g => { const e = EV[g.espn]; const t = new Date((e && e.date) || g.kick) - Date.now(); return (!e || e.state === "pre") && t < 20 * 60000 && t > -4 * 3600000; });
   timer = setTimeout(load, liveNow || soon ? 30000 : 300000);
+  closingLines();
+}
+
+/* Once a game kicks off, ESPN's scoreboard drops the pregame line (or swaps in a live one),
+   so fetch DraftKings' closing pregame line for it once and keep it on this device. */
+const ODDS_TRIED = new Set();
+async function closingLines() {
+  const need = Object.entries(EV).filter(([id, e]) => {
+    if (e.state !== "in" && e.state !== "post") return false;
+    const o = ODDS[id], want = e.state === "post" ? "final" : "live";
+    return (!o || o.src === "pre" || (o.src === "live" && want === "final")) && !ODDS_TRIED.has(id + want);
+  });
+  if (!need.length) return;
+  let changed = false;
+  const one = async ([id, e]) => {
+    const want = e.state === "post" ? "final" : "live";
+    ODDS_TRIED.add(id + want);
+    try {
+      const r = await fetch(`https://sports.core.api.espn.com/v2/sports/football/leagues/college-football/events/${id}/competitions/${id}/odds`);
+      if (!r.ok) return;
+      const items = ((await r.json()).items || []).filter(x => !/live/i.test((x.provider && x.provider.name) || ""));
+      const it = items.sort((a, b) => ((b.provider && b.provider.priority) || 0) - ((a.provider && a.provider.priority) || 0))[0];
+      if (!it) return;
+      const side = t => t || {}, cl = t => side(side(t).close);
+      const ml = t => mlStr((cl(t).moneyLine && cl(t).moneyLine.american) || side(t).moneyLine);
+      const sp = t => (cl(t).pointSpread && cl(t).pointSpread.american) || "";
+      const o = { hml: ml(it.homeTeamOdds), aml: ml(it.awayTeamOdds), hsp: sp(it.homeTeamOdds), asp: sp(it.awayTeamOdds), det: it.details || "", src: want };
+      if (!o.hsp && typeof it.spread === "number") { o.hsp = String(it.spread); o.asp = String(-it.spread); }
+      if (o.hml || o.aml || o.hsp || o.det) { ODDS[id] = o; changed = true; }
+    } catch (err) {}
+  };
+  for (let i = 0; i < need.length; i += 6) await Promise.all(need.slice(i, i + 6).map(one));
+  if (changed) { store.set("bc-odds", JSON.stringify(ODDS)); render(true); }
 }
 
 $("#rf").addEventListener("click", () => { load(); checkUpdate(true); });
@@ -1257,7 +1338,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && Da
    from memory instead of reloading it, so it can keep running old code for days.
    Check the live page's build stamp on open / return / refresh and reload when it
    has changed (or offer a button if the person is mid-read). */
-const BUILD = "20261216053640";
+const BUILD = "20261216193159";
 {
   const u = new URL(location.href);
   if (u.searchParams.has("v")) { u.searchParams.delete("v"); history.replaceState(null, "", u.pathname + u.search + u.hash); }
